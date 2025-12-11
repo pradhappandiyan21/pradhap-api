@@ -1,0 +1,29 @@
+{
+  "about": {
+    "intro": "I'm Pradhap, a first-year ED student who likes to keep things simple and chill. I enjoy learning new skills at my own pace and building small web projects."
+  },
+  "hobbies": [
+    "Playing chess",
+    "Browsing on my phone",
+    "Watching YouTube & Instagram",
+    "Reading books sometimes",
+    "Playing outdoor games sometimes"
+  ],
+  "goals": [
+    "Improve my fitness",
+    "Self development and good habits",
+    "Keep learning new tech skills",
+    "Work towards success in career"
+  ],
+  "skills": [
+    "HTML",
+    "CSS",
+    "JavaScript",
+    "Basic Node.js",
+    "Git & GitHub"
+  ],
+  "contact": {
+    "email": "ed25b040@smail.iitm.ac.in",
+    "tagline": "Take it easy • Peace • Simple living & growing • Success mindset"
+  }
+}

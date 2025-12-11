@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>PRADHAP D — Portfolio (Task 3)</title>
+
+  <!-- Leaflet CSS for map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin />
+
+  <style>
+    :root{ --bg:#f6f7fb; --card:#ffffff; --accent:#6b4cff; --muted:#344; }
+    body{font-family:Arial,Helvetica,sans-serif; background:linear-gradient(180deg,#f8f9ff,#eef2ff); margin:0; color:#122;}
+
+    .wrap{max-width:1000px;margin:28px auto;padding:18px;}
+    .top{display:flex;gap:18px;align-items:center;}
+    .avatar{width:120px;height:120px;border-radius:50%;object-fit:cover;border:4px solid var(--accent);background:#f0f0f0}
+    h1{margin:0;font-size:22px;color:var(--accent)}
+    .roll{font-weight:700;color:#222;margin-top:6px}
+
+    .grid{display:grid;grid-template-columns:1fr 360px;gap:16px;margin-top:16px}
+    @media(max-width:880px){ .grid{grid-template-columns:1fr} .right{order:2} }
+
+    .card{background:var(--card);padding:12px;border-radius:12px;box-shadow:0 8px 20px rgba(0,0,0,0.06);border:1px solid rgba(0,0,0,0.04)}
+    section h2{margin:0 0 8px;color:var(--accent);font-size:16px}
+    p,li{line-height:1.5;margin:0 0 8px}
+    ul{margin:8px 0 12px 20px}
+
+    /* RIGHT COLUMN widgets */
+    #weather-card{height:260px;border-radius:10px;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(180deg,#eaf6ff,#f6eefb);padding:16px}
+    #weather-top{display:flex;gap:12px;align-items:center}
+    #weather-temp{font-size:28px;font-weight:700}
+    #map{height:220px;border-radius:8px;margin-top:12px}
+
+    .json-box{white-space:pre-wrap;font-family:monospace;font-size:12px;max-height:200px;overflow:auto;background:#fafafa;padding:8px;border-radius:6px;border:1px solid #eee}
+
+    .small-muted{font-size:13px;color:#666;margin-top:6px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <!-- Put your photo file into public/myphoto.jpg -->
+      <img id="avatar" class="avatar" src="myphoto.jpg" alt="Your Photo" onerror="this.style.display='none'">
+      <div>
+        <h1>PRADHAP D</h1>
+        <div class="roll">Roll: ED25B040</div>
+        <div class="small-muted">Take it easy • Peace • Simple living & growing • Success mindset</div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <!-- LEFT SIDE -->
+      <div class="left">
+        <div class="card">
+          <section>
+            <h2>About</h2>
+            <p id="about-text">Loading about...</p>
+          </section>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <section>
+            <h2>Hobbies</h2>
+            <ul id="hobbies-list"><li>Loading...</li></ul>
+          </section>
+
+          <section>
+            <h2>Goals</h2>
+            <ul id="goals-list"><li>Loading...</li></ul>
+          </section>
+
+          <section>
+            <h2>Skills</h2>
+            <ul id="skills-list"><li>Loading...</li></ul>
+          </section>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <section>
+            <h2>Contact</h2>
+            <p id="contact-text">Loading contact...</p>
+          </section>
+
+          <section style="margin-top:8px">
+            <h2>Raw API response (for teacher)</h2>
+            <div class="json-box" id="raw-json">Waiting for API...</div>
+          </section>
+        </div>
+      </div>
+
+      <!-- RIGHT SIDE -->
+      <div class="right">
+        <div class="card" id="weather-card">
+          <div>
+            <h2 style="margin:0">Current Weather</h2>
+            <div id="weather-top" style="margin-top:8px">
+              <div>
+                <div id="weather-city" style="font-weight:700">Loading weather...</div>
+                <div id="weather-cond" class="small-muted"></div>
+              </div>
+              <div style="margin-left:auto;text-align:right">
+                <div id="weather-temp">-- °C</div>
+                <div id="weather-extra" class="small-muted"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="map"></div>
+          <div style="font-size:12px;color:#666;margin-top:6px">Weather data: <a id="weather-src" href="#" target="_blank">weatherapi.com</a></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin></script>
+
+  <script>
+  // CONFIG
+  const WEATHER_API_KEY = "3c568ecd76564770943153740250512"; // your key (ok here for testing)
+  const WEATHER_CITY = "Karur, Tamil Nadu";
+  const MY_LAT = 10.9600;
+  const MY_LON = 78.0760;
+
+  // NOTE: use a relative URL so frontend and API are same origin when we serve public/
+  const PORTFOLIO_API = "data.json";
+
+  // --------------- FETCH PORTFOLIO DATA ---------------
+  function showLeftError(msg){
+    document.getElementById("about-text").textContent = msg;
+    document.getElementById("hobbies-list").innerHTML = "<li>—</li>";
+    document.getElementById("goals-list").innerHTML = "<li>—</li>";
+    document.getElementById("skills-list").innerHTML = "<li>—</li>";
+    document.getElementById("contact-text").textContent = "";
+    document.getElementById("raw-json").textContent = msg;
+  }
+
+  fetch(PORTFOLIO_API)
+    .then(r => {
+      if(!r.ok) throw new Error("API returned " + r.status);
+      return r.json();
+    })
+    .then(data => {
+      document.getElementById("raw-json").textContent = JSON.stringify(data, null, 2);
+
+      // about
+      document.getElementById("about-text").textContent =
+        (data.about && data.about.intro) ? data.about.intro : "No about text.";
+
+      // hobbies
+      const hobbies = data.hobbies || [];
+      const hEl = document.getElementById("hobbies-list");
+      hEl.innerHTML = "";
+      if(hobbies.length === 0) hEl.innerHTML = "<li>—</li>";
+      hobbies.forEach(item => {
+        const li = document.createElement("li");
+        li.textContent = item;
+        hEl.appendChild(li);
+      });
+
+      // goals
+      const goals = data.goals || [];
+      const gEl = document.getElementById("goals-list");
+      gEl.innerHTML = "";
+      if(goals.length === 0) gEl.innerHTML = "<li>—</li>";
+      goals.forEach(item => {
+        const li = document.createElement("li");
+        li.textContent = item;
+        gEl.appendChild(li);
+      });
+
+      // skills
+      const skills = data.skills || [];
+      const sEl = document.getElementById("skills-list");
+      sEl.innerHTML = "";
+      if(skills.length === 0) sEl.innerHTML = "<li>—</li>";
+      skills.forEach(item => {
+        const li = document.createElement("li");
+        li.textContent = item;
+        sEl.appendChild(li);
+      });
+
+      // contact
+      const email = data.contact && data.contact.email ? data.contact.email : "Not provided";
+      document.getElementById("contact-text").innerHTML =
+        "Email: <strong>" + email + "</strong>";
+    })
+    .catch(err => {
+      console.error(err);
+      showLeftError("Could not load API. Start server with: npm start");
+    });
+
+  // --------------- WEATHER ---------------
+  function loadWeather(){
+  if(!WEATHER_API_KEY){
+    document.getElementById("weather-city").textContent = "Missing API key";
+    return;
+  }
+
+  const url = `https://api.weatherapi.com/v1/current.json?key=${WEATHER_API_KEY}&q=${encodeURIComponent(WEATHER_CITY)}&aqi=no`;
+
+  fetch(url)
+    .then(r => r.json())
+    .then(data => {
+      document.getElementById("weather-city").textContent =
+        `${data.location.name}, ${data.location.region}`;
+
+      document.getElementById("weather-cond").textContent =
+        data.current.condition.text;
+
+      document.getElementById("weather-temp").textContent =
+        data.current.temp_c + " °C";
+
+      document.getElementById("weather-extra").textContent =
+        `Feels like ${data.current.feelslike_c} °C • Humidity ${data.current.humidity}%`;
+    })
+    .catch(err => {
+      console.error("weather error", err);
+    });
+}
+
+  // --------------- MAP ---------------
+  function initMap(){
+    try {
+      const map = L.map("map").setView([MY_LAT, MY_LON], 12);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap contributors"
+      }).addTo(map);
+      L.marker([MY_LAT, MY_LON]).addTo(map).bindPopup("My City").openPopup();
+    } catch(e) {
+      console.error("map init", e);
+      document.getElementById("map").textContent = "Map could not load";
+    }
+  }
+
+  // RUN
+  window.addEventListener("load", ()=>{
+    loadWeather();
+    initMap();
+  });
+  </script>
+</body>
+</html>
